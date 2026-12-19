@@ -589,6 +589,15 @@ input[type=search],select,input[type=number]{border-radius:18px;padding:14px 16p
 .name-item{border-radius:20px;background:linear-gradient(150deg,var(--card2),var(--card))}
 @media(max-width:380px){.hero-prayer{min-height:372px}.explore-grid{grid-template-rows:104px 104px 74px}.streak-pill{min-width:112px;padding:7px 14px}header h1{font-size:23px}}
 
+
+/* العمل بدون إنترنت */
+.offline-card{background:linear-gradient(150deg,var(--card2),var(--card));border:1px solid var(--border);border-radius:26px;padding:18px;margin:14px 0}
+.offline-card h3{font-size:21px;font-weight:900;margin-bottom:6px}
+.offline-status{font-weight:800;color:var(--gold2);margin:8px 0}
+.offline-bar{height:12px;background:var(--input-bg);border:1px solid var(--border);border-radius:99px;overflow:hidden;margin:10px 0 6px;display:none}
+.offline-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--accent));border-radius:99px;transition:width .25s}
+.offline-pct{font-size:14px;color:var(--muted);font-weight:700;min-height:20px}
+.offline-card .row{margin-top:10px}
 </style>
 <script>try{var _t=localStorage.getItem('bp_theme');if(_t)document.documentElement.dataset.theme=_t;var _l=localStorage.getItem('bp_lang');if(_l){document.documentElement.lang=_l;document.documentElement.dir=(_l==='ar'||_l==='ur')?'rtl':'ltr'}}catch(e){}</script>
 </head>
@@ -845,7 +854,7 @@ input[type=search],select,input[type=number]{border-radius:18px;padding:14px 16p
 <select id="moshafSelect" onchange="changeMoshaf()"></select>
 <select id="audioSurahSelect"></select>
 <div class="now" id="nowPlaying" data-i18n="nowDefault">اختر شيخًا وسورة واضغط تشغيل</div>
-<audio id="audio" controls preload="none"></audio>
+<audio id="audio" controls preload="none"></audio><p class="small" id="audioOfflineNote"></p>
 <div class="row">
 <button class="ghost" onclick="seekAudio(-10)" data-i18n="seekBack">⏪ 10 ثواني</button>
 <button class="gold" onclick="playSelected()" data-i18n="play">▶ تشغيل</button>
@@ -940,6 +949,17 @@ input[type=search],select,input[type=number]{border-radius:18px;padding:14px 16p
 <!-- المزيد -->
 <section class="page" id="page-more">
 <div class="page-head"><h2>المزيد</h2><button class="rafiq-pill" onclick="showPage('home')">✨ رفيق اليوم</button></div>
+<div class="offline-card" id="offlineCard">
+<h3>📥 العمل بدون إنترنت</h3>
+<p class="small">نزّل المحتوى مرة واحدة وانت على النت، وبعدها التطبيق يشتغل من غير نت: القرآن كامل، ترجمات المعاني الخمس، التفسير الميسّر وغريب القرآن، الأربعون النووية ورياض الصالحين، وقائمة الشيوخ. المواقيت والأذكار والسبحة والقبلة وتتبع الصلاة والتحدي والختمة شغالين أوفلاين أصلًا.</p>
+<div class="offline-status" id="offlineStatus">لسه ما اتنزّلش المحتوى الأوفلاين</div>
+<div class="offline-bar" id="offlineBar"><i id="offlineBarFill"></i></div>
+<div class="offline-pct" id="offlinePct"></div>
+<div class="row"><button class="gold" id="offlinePackBtn" onclick="downloadOfflinePack()">تنزيل للعمل بدون إنترنت (حوالي 20 ميجا)</button></div>
+<div class="row"><button class="ghost" id="offlineMushafBtn" onclick="downloadMushafPack()">تنزيل صفحات المصحف كلها 604 (حوالي 72 ميجا)</button></div>
+<p class="small" style="margin-top:10px">السعدي وابن كثير والبخاري ومسلم والتلاوات: اللي تفتحه أو تسمعه وانت على النت بيتخزن تلقائيًا ويشتغل بعدها أوفلاين. الإذاعة المباشرة بس هي اللي محتاجة نت دايمًا لأنها بث حي.</p>
+<div class="row"><button class="ghost" id="offlineClearBtn" onclick="clearOfflineData()">مسح المحتوى المنزّل</button></div>
+</div>
 <div class="more-sec">العبادات</div>
 <div class="more-grid">
 <button class="more-item" onclick="showPage('azkar')"><span class="mi">✨</span><span class="mt">الأذكار</span><span class="chev">‹</span></button>
@@ -1260,7 +1280,9 @@ function notify(title,body){if('Notification'in window&&Notification.permission=
 function toggleNotif(el){if(el.checked){if('Notification'in window){Notification.requestPermission().then(p=>{settings.notif=p==='granted';el.checked=settings.notif;saveSettings();if(settings.notif)notify('BECKHAM WAQAR',t('notifOn'))})}else{alert(t('noNotifSupport'));el.checked=false}}else{settings.notif=false;saveSettings()}}
 function togglePrayer(k,on){settings.prayers[k]=on;saveSettings()}
 function saveSettings(){settings.adhan=document.getElementById('adhanToggle').checked;settings.pre=document.getElementById('preToggle').checked;localStorage.setItem('bp_settings',JSON.stringify(settings))}
-function testAdhan(){const a=document.getElementById('adhanAudio');a.currentTime=0;a.play().catch(()=>alert(t('adhanNeedNet')))}
+async function testAdhan(){const a=document.getElementById('adhanAudio');
+if(!navigator.onLine&&'caches'in window){const c=await caches.open('beckham-waqar-media-v1');if(!(await c.match(a.src,{ignoreVary:true}))){alert('صوت الأذان مش محفوظ على جهازك لسه — نزّل المحتوى الأوفلاين من «المزيد» وانت على النت');return}}
+a.currentTime=0;a.play().catch(()=>alert(t('adhanNeedNet')))}
 function useGPS(){if(!navigator.geolocation)return alert(t('gpsNA'));navigator.geolocation.getCurrentPosition(p=>{loc={lat:p.coords.latitude,lng:p.coords.longitude,city:'موقعي الحالي'};localStorage.setItem('bp_loc',JSON.stringify(loc));renderPrayers();alert(t('gpsDone'))},()=>alert(t('gpsFail')))}
 function qiblaBearing(lat,lng){const kaabaLat=21.4225,kaabaLng=39.8262;const dLng=rad(kaabaLng-lng);const y=Math.sin(dLng)*Math.cos(rad(kaabaLat));const x=Math.cos(rad(lat))*Math.sin(rad(kaabaLat))-Math.sin(rad(lat))*Math.cos(rad(kaabaLat))*Math.cos(dLng);return (deg(Math.atan2(y,x))+360)%360}
 let heading=null,headingRaw=null,compassAcc=null,compassOn=false,compassTimer=null,alignedWas=false;
@@ -1356,7 +1378,8 @@ const el=document.getElementById('quranText');el.style.fontSize=fontSize+'px';el
 localStorage.setItem('bp_bookmark',n);
 let ayahs=null;const cache=localStorage.getItem('bp_surah_'+n);
 if(cache)ayahs=JSON.parse(cache);
-else{try{const r=await fetch('https://api.alquran.cloud/v1/surah/'+n);const j=await r.json();ayahs=j.data.ayahs.map(a=>a.text);try{localStorage.setItem('bp_surah_'+n,JSON.stringify(ayahs))}catch(e){}}catch(e){el.textContent=t('needNetSurah');return}}
+else{ayahs=await bulkSurahTexts('quran-uthmani',n);
+if(!ayahs){try{const r=await fetch('https://api.alquran.cloud/v1/surah/'+n);const j=await r.json();ayahs=j.data.ayahs.map(a=>a.text);try{localStorage.setItem('bp_surah_'+n,JSON.stringify(ayahs))}catch(e){}}catch(e){el.textContent=t('needNetSurah');return}}}
 window._ayahs=ayahs;await renderReader();syncRibbonUI();if(targetAyah){const ae=document.getElementById('ayah-'+(targetAyah-1));if(ae){ae.scrollIntoView({block:'center'});ae.classList.add('ayah-marked')}}else window.scrollTo(0,0)}
 const TRANS_EDITIONS={en:{ed:'en.sahih',dir:'ltr'},fr:{ed:'fr.hamidullah',dir:'ltr'},tr:{ed:'tr.diyanet',dir:'ltr'},ur:{ed:'ur.jalandhry',dir:'rtl'},id:{ed:'id.indonesian',dir:'ltr'}};
 let transOn=localStorage.getItem('bp_trans_on')==='1';
@@ -1369,6 +1392,7 @@ if(bar)bar.style.display=transOn?'flex':'none';if(note)note.style.display=transO
 if(sel)sel.value=transLang;if(btn)btn.classList.toggle('gold',transOn)}
 async function fetchTranslation(n){const ed=TRANS_EDITIONS[transLang].ed;const key='bp_trans_'+ed+'_'+n;
 const c=localStorage.getItem(key);if(c)return JSON.parse(c);
+const bulk=await bulkSurahTexts(ed,n);if(bulk)return bulk;
 const r=await fetch('https://api.alquran.cloud/v1/surah/'+n+'/'+ed);const j=await r.json();
 const tr=j.data.ayahs.map(a=>a.text);try{localStorage.setItem(key,JSON.stringify(tr))}catch(e){}return tr}
 async function renderReader(){const el=document.getElementById('quranText');const ayahs=window._ayahs;const n=currentSurah;
@@ -1449,7 +1473,7 @@ loadReciters()}
 function playSurah(n){showPage('audio');document.getElementById('audioSurahSelect').value=n;playSelected()}
 function playSelected(){if(!selReciter)return;const m=selReciter.moshaf[selMoshaf];const n=parseInt(document.getElementById('audioSurahSelect').value);
 if(!surahAvailable(m,n)){document.getElementById('nowPlaying').textContent=t('surahWord')+' '+SURAHS[n-1].name+' '+t('notAvailable')+' '+selReciter.name+' '+t('tryOther');return}
-const a=document.getElementById('audio');a.src=m.server+String(n).padStart(3,'0')+'.mp3';
+const a=document.getElementById('audio');a.src=m.server+String(n).padStart(3,'0')+'.mp3';cacheAudioOffline(a.src);
 document.getElementById('nowPlaying').textContent=t('surahWord')+' '+SURAHS[n-1].name+' — '+selReciter.name+' ('+m.name+')';a.play().catch(()=>{})}
 function seekAudio(s){const a=document.getElementById('audio');a.currentTime=Math.max(0,a.currentTime+s)}
 function setSpeed(v){document.getElementById('audio').playbackRate=v}
@@ -1585,6 +1609,7 @@ let liveIdx=0,liveOn=false;
 function setLiveUI(){const b=document.getElementById('livePlayBtn');b.textContent=liveOn?'⏸':'▶';b.classList.toggle('playing',liveOn);
 document.getElementById('liveStatus').textContent=liveOn?t('livePlaying'):t('liveStopped')}
 function toggleLive(){const a=document.getElementById('liveAudio');
+if(!liveOn&&!navigator.onLine){document.getElementById('liveStatus').textContent='الإذاعة المباشرة محتاجة إنترنت لأنها بث حي 📻 — باقي التطبيق شغال معاك أوفلاين عادي';return}
 if(liveOn){a.pause();a.removeAttribute('src');a.load();liveOn=false;setLiveUI();pbSync();return}
 document.getElementById('liveStatus').textContent=t('liveLoading');
 const tryStream=i=>{liveIdx=i;a.src=LIVE_STREAMS[i];a.play().then(()=>{liveOn=true;setLiveUI();pbShow(t('liveName'));pbSync()}).catch(()=>{if(i+1<LIVE_STREAMS.length)tryStream(i+1);else{document.getElementById('liveStatus').textContent=t('liveFail');liveOn=false;setLiveUI()}})};
@@ -1758,7 +1783,8 @@ $id('ayahSheetMeta').textContent='جاري جلب الصفحة والجزء وا
 $id('tafsirTabs').innerHTML=TAFSIRS.map(x=>'<button class="'+(x.key===tafsirKey?'active':'')+'" onclick="setTafsir(\''+x.key+'\')">'+x.name+'</button>').join('');
 $id('ayahSheet').classList.add('show');
 loadTafsir();
-try{const r=await fetch('https://api.alquran.cloud/v1/ayah/'+s+':'+a);const j=await r.json();const d=j.data;
+try{let d=await bulkAyahMeta(s,a);
+if(!d){const r=await fetch('https://api.alquran.cloud/v1/ayah/'+s+':'+a);const j=await r.json();d=j.data}
 const hizb=Math.ceil(d.hizbQuarter/4);
 $id('ayahSheetMeta').textContent='ص '+d.page+' • الجزء '+d.juz+' • الحزب '+hizb+' • الربع '+d.hizbQuarter;
 sheetAyahMeta={page:d.page,juz:d.juz,hizb:hizb,quarter:d.hizbQuarter}}
@@ -1771,6 +1797,8 @@ async function loadTafsir(){const req=++tafsirReq;const x=TAFSIRS.find(v=>v.key=
 box.textContent='جاري تحميل التفسير...';$id('tafsirSource').textContent='المصدر: '+x.src;
 const cacheKey='bp_tafsir_'+x.key+'_'+currentSurah+'_'+sheetAyah;
 const cached=localStorage.getItem(cacheKey);if(cached){box.textContent=cached;return}
+if(x.key==='muyassar'){const bt=await bulkSurahTexts('ar.muyassar',currentSurah);
+if(bt&&bt[sheetAyah-1]){box.textContent=bt[sheetAyah-1];return}}
 try{const r=await fetch(x.url(currentSurah,sheetAyah));if(!r.ok)throw new Error(r.status);
 const j=await r.json();const txt=x.pick(j,currentSurah,sheetAyah);if(!txt)throw new Error('empty');
 if(req!==tafsirReq)return;box.textContent=txt;try{localStorage.setItem(cacheKey,txt)}catch(e){}}
@@ -1997,6 +2025,245 @@ applyReaderOpts();
 const _updateQibla=updateQibla;updateQibla=function(){_updateQibla();const a=$id('qiblaApprox');if(a)a.textContent='اتجاه تقريبي '+Math.round(qiblaBearing(loc.lat,loc.lng))+'° من الشمال الحقيقي'};updateQibla();
 const _applyLangW=applyLang;
 applyLang=function(){_applyLangW();renderWaqarThemes();renderHomeHero();renderTrack();renderPrayerLog();renderAzkarOne();renderTasbeeh();renderHadithCollections()};
+
+/* ===== العمل بدون إنترنت ===== */
+const OFF_DATA_CACHE='beckham-waqar-data-v1';
+const OFF_MEDIA_CACHE='beckham-waqar-media-v1';
+const BULK_EDITIONS=['quran-uthmani','en.sahih','fr.hamidullah','tr.diyanet','ur.jalandhry','id.indonesian','ar.muyassar'];
+function bulkUrl(ed){return 'https://api.alquran.cloud/v1/quran/'+ed}
+const _bulkMemo={};
+async function bulkEdition(ed){
+  if(_bulkMemo[ed])return _bulkMemo[ed];
+  if(!('caches'in window))return null;
+  try{
+    const cache=await caches.open(OFF_DATA_CACHE);
+    const hit=await cache.match(bulkUrl(ed),{ignoreVary:true});
+    if(!hit)return null;
+    const j=await hit.json();
+    _bulkMemo[ed]=j;
+    return j;
+  }catch(e){return null}
+}
+async function bulkSurahTexts(ed,n){
+  const j=await bulkEdition(ed);
+  if(!j||!j.data||!j.data.surahs)return null;
+  const surah=j.data.surahs[n-1];
+  if(!surah||!surah.ayahs)return null;
+  return surah.ayahs.map(a=>a.text);
+}
+async function bulkAyahMeta(s,a){
+  const j=await bulkEdition('quran-uthmani');
+  if(!j||!j.data||!j.data.surahs)return null;
+  const ay=j.data.surahs[s-1]&&j.data.surahs[s-1].ayahs[a-1];
+  if(!ay||!ay.page)return null;
+  return {page:ay.page,juz:ay.juz,hizbQuarter:ay.hizbQuarter};
+}
+function fmtMB(bytes){return (bytes/1048576).toFixed(1)+' ميجا'}
+async function cachePutUrl(cacheName,url,opts){
+  const cache=await caches.open(cacheName);
+  const hit=await cache.match(url,{ignoreVary:true});
+  if(hit&&!(opts&&opts.force)){
+    try{const b=await hit.clone().blob();return b.size}catch(e){return 0}
+  }
+  const res=await fetch(url,opts&&opts.noCors?{mode:'no-cors'}:undefined);
+  if(!res.ok&&res.type!=='opaque')throw new Error(res.status+' '+url);
+  const blob=await res.clone().blob();
+  await cache.put(url,res);
+  return blob.size;
+}
+async function runPool(items,worker,concurrency,onProgress){
+  let idx=0,done=0,bytes=0,failed=0;
+  async function lane(){
+    while(idx<items.length){
+      const item=items[idx++];
+      try{bytes+=await worker(item)||0}catch(e){failed++}
+      done++;
+      if(onProgress)onProgress(done,items.length,bytes,failed);
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(concurrency,items.length)},lane));
+  return {done:done,bytes:bytes,failed:failed};
+}
+function offlineProgress(show,pct,text){
+  const bar=$id('offlineBar'),fill=$id('offlineBarFill'),label=$id('offlinePct');
+  if(!bar)return;
+  bar.style.display=show?'block':'none';
+  if(fill)fill.style.width=Math.min(100,Math.max(0,pct))+'%';
+  if(label)label.textContent=text||'';
+}
+let offlineBusy=false;
+async function downloadOfflinePack(){
+  if(offlineBusy)return;
+  if(!('caches'in window)){alert('المتصفح ده مش بيدعم التخزين الأوفلاين');return}
+  if(!navigator.onLine){alert('محتاج إنترنت مرة واحدة عشان التنزيل، وبعدها يشتغل أوفلاين');return}
+  offlineBusy=true;
+  const btn=$id('offlinePackBtn');btn.disabled=true;
+  try{
+    if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist().catch(()=>{});
+    /* قائمة الشغل: نسخ مجمعة + غريب القرآن + حديث + رياض الصالحين + شيوخ + خطوط */
+    const jobs=[];
+    BULK_EDITIONS.forEach(ed=>jobs.push({label:'القرآن والترجمات والتفسير الميسّر',url:bulkUrl(ed),cache:OFF_DATA_CACHE}));
+    for(let n=1;n<=114;n++)jobs.push({label:'غريب القرآن',url:'https://raw.githubusercontent.com/meibassam/Quran-Data-JSON/main/gharib/ar/al-muyassar-fi-al-gharib/'+String(n).padStart(3,'0')+'.json',cache:OFF_DATA_CACHE});
+    jobs.push({label:'الأربعون النووية',url:'https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json',cache:OFF_DATA_CACHE});
+    jobs.push({label:'قائمة الشيوخ',url:'https://www.mp3quran.net/api/v3/reciters?language=ar',cache:OFF_DATA_CACHE});
+    jobs.push({label:'صوت الأذان',url:'https://www.islamcan.com/audio/adhan/azan1.mp3',cache:OFF_MEDIA_CACHE,adhan:true});
+    const fontCss='https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&family=Amiri:ital,wght@0,400;0,700;1,400&family=Scheherazade+New:wght@400;700&display=swap';
+    jobs.push({label:'الخطوط',url:fontCss,cache:OFF_DATA_CACHE,fonts:true});
+    /* أبواب رياض الصالحين من الفهرس */
+    let riyadChapters=[];
+    try{
+      const cache=await caches.open(OFF_DATA_CACHE);
+      const idxUrl='https://buruja.com/api/v1/hadith/riyad/index.json';
+      let idxRes=await cache.match(idxUrl,{ignoreVary:true});
+      if(!idxRes){idxRes=await fetch(idxUrl);if(idxRes.ok)await cache.put(idxUrl,idxRes.clone())}
+      const idx=await idxRes.json();
+      (idx.books||[]).forEach(b=>(b.chapters||[]).forEach(ch=>riyadChapters.push(ch.gid)));
+    }catch(e){}
+    riyadChapters.forEach(gid=>jobs.push({label:'رياض الصالحين',url:'https://buruja.com/api/v1/hadith/riyad/ch-'+gid+'.json',cache:OFF_DATA_CACHE}));
+    const total=jobs.length;
+    offlineProgress(true,0,'بيبدأ التنزيل...');
+    const result=await runPool(jobs,async job=>{
+      if(job.adhan){
+        /* صوت الأذان اختياري: يتخزن بس لو الرد صوت فعلًا */
+        try{
+          const cache=await caches.open(job.cache);
+          if(await cache.match(job.url,{ignoreVary:true}))return 0;
+          const res=await fetch(job.url);
+          const ct=res.headers.get('content-type')||'';
+          if(res.ok&&ct.includes('audio')){const blob=await res.clone().blob();await cache.put(job.url,res);return blob.size}
+        }catch(e){}
+        return 0;
+      }
+      let size=await cachePutUrl(job.cache,job.url);
+      if(job.fonts){
+        try{
+          const cache=await caches.open(OFF_DATA_CACHE);
+          const hit=await cache.match(job.url,{ignoreVary:true});
+          const css=await hit.clone().text();
+          const urls=[...css.matchAll(/url\((https:[^)]+)\)/g)].map(m=>m[1]);
+          for(const u of urls)size+=await cachePutUrl(OFF_DATA_CACHE,u);
+        }catch(e){}
+      }
+      return size;
+    },6,(done,all,bytes,failed)=>{
+      const pct=Math.round(done/all*100);
+      offlineProgress(true,pct,'جاري التنزيل '+pct+'% — '+done+' من '+all+' ملف ('+fmtMB(bytes)+')'+(failed?' — فشل '+failed:''));
+    });
+    /* الأربعون في التخزين المحلي كمان عشان حديث اليوم */
+    try{
+      const cache=await caches.open(OFF_DATA_CACHE);
+      const hit=await cache.match('https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-nawawi.json',{ignoreVary:true});
+      if(hit){const j=await hit.json();const items=(j.hadiths||[]).map(h=>({n:h.hadithnumber,text:h.text,book:'الأربعون النووية'}));
+      try{localStorage.setItem('bp_hadith_ara-nawawi',JSON.stringify(items))}catch(e){}}
+    }catch(e){}
+    const ok=result.failed===0;
+    localStorage.setItem('bp_offline_pack',JSON.stringify({done:ok,at:Date.now(),bytes:result.bytes,files:total,failed:result.failed}));
+    offlineProgress(true,100,ok?'خلص التنزيل ✓ ('+fmtMB(result.bytes)+')':'خلص بس فشل '+result.failed+' ملف — دوس تنزيل تاني وانت على نت كويس عشان يكمل');
+    await renderOfflineStatus();
+  }catch(e){
+    offlineProgress(true,0,'حصلت مشكلة في التنزيل، تأكد من النت وحاول تاني');
+  }finally{
+    offlineBusy=false;btn.disabled=false;
+  }
+}
+async function downloadMushafPack(){
+  if(offlineBusy)return;
+  if(!('caches'in window)){alert('المتصفح ده مش بيدعم التخزين الأوفلاين');return}
+  if(!navigator.onLine){alert('محتاج إنترنت مرة واحدة عشان التنزيل، وبعدها يشتغل أوفلاين');return}
+  if(!confirm('تنزيل صفحات المصحف الـ604 حوالي 72 ميجا. أكمل؟'))return;
+  offlineBusy=true;
+  const btn=$id('offlineMushafBtn');btn.disabled=true;
+  try{
+    if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist().catch(()=>{});
+    const pages=[];for(let p=1;p<=604;p++)pages.push(p);
+    offlineProgress(true,0,'بيبدأ تنزيل صفحات المصحف...');
+    const result=await runPool(pages,async p=>cachePutUrl(OFF_MEDIA_CACHE,mushafUrl(p),{noCors:true}),6,(done,all,bytes,failed)=>{
+      const pct=Math.round(done/all*100);
+      offlineProgress(true,pct,'صفحات المصحف '+pct+'% — '+done+' من 604 صفحة ('+fmtMB(bytes)+')'+(failed?' — فشل '+failed:''));
+    });
+    const ok=result.failed===0;
+    localStorage.setItem('bp_offline_mushaf',JSON.stringify({done:ok,at:Date.now(),bytes:result.bytes,failed:result.failed}));
+    offlineProgress(true,100,ok?'صفحات المصحف جاهزة أوفلاين ✓ ('+fmtMB(result.bytes)+')':'خلص بس فشل '+result.failed+' صفحة — دوس تنزيل تاني عشان يكمل');
+    await renderOfflineStatus();
+  }catch(e){
+    offlineProgress(true,0,'حصلت مشكلة في التنزيل، تأكد من النت وحاول تاني');
+  }finally{
+    offlineBusy=false;btn.disabled=false;
+  }
+}
+async function renderOfflineStatus(){
+  const el=$id('offlineStatus');if(!el)return;
+  let pack=null,mushaf=null;
+  try{pack=JSON.parse(localStorage.getItem('bp_offline_pack')||'null')}catch(e){}
+  try{mushaf=JSON.parse(localStorage.getItem('bp_offline_mushaf')||'null')}catch(e){}
+  /* تحقق فعلي من الكاش مش من العلامة بس */
+  let bulkReady=0;
+  if('caches'in window){
+    try{
+      const cache=await caches.open(OFF_DATA_CACHE);
+      for(const ed of BULK_EDITIONS){if(await cache.match(bulkUrl(ed),{ignoreVary:true}))bulkReady++}
+    }catch(e){}
+  }
+  const parts=[];
+  if(bulkReady===BULK_EDITIONS.length)parts.push('جاهز أوفلاين ✓ القرآن والترجمات والتفسير والحديث على جهازك'+(pack&&pack.bytes?' ('+fmtMB(pack.bytes)+')':''));
+  else if(bulkReady>0)parts.push('اتنزّل جزء من المحتوى ('+bulkReady+' من '+BULK_EDITIONS.length+') — دوس تنزيل عشان يكمل');
+  else parts.push('لسه ما اتنزّلش المحتوى الأوفلاين');
+  if(mushaf&&mushaf.done)parts.push('صفحات المصحف الـ604 جاهزة أوفلاين ✓');
+  el.textContent=parts.join(' • ');
+  const pb=$id('offlinePackBtn');
+  if(pb&&bulkReady===BULK_EDITIONS.length)pb.textContent='المحتوى جاهز أوفلاين ✓ (دوس للتحديث)';
+  const mb=$id('offlineMushafBtn');
+  if(mb&&mushaf&&mushaf.done)mb.textContent='صفحات المصحف جاهزة أوفلاين ✓ (دوس للتحديث)';
+}
+async function clearOfflineData(){
+  if(!confirm('مسح المحتوى المنزّل للأوفلاين؟ التطبيق نفسه هيفضل شغال.'))return;
+  try{
+    await caches.delete(OFF_DATA_CACHE);
+    await caches.delete(OFF_MEDIA_CACHE);
+    localStorage.removeItem('bp_offline_pack');
+    localStorage.removeItem('bp_offline_mushaf');
+    Object.keys(_bulkMemo).forEach(k=>delete _bulkMemo[k]);
+    offlineProgress(false,0,'');
+    await renderOfflineStatus();
+  }catch(e){}
+}
+/* تخزين التلاوة اللي اتسمعت (لحد 30 ميجا للسورة الواحدة) */
+const _audioCaching={};
+async function cacheAudioOffline(url){
+  const note=$id('audioOfflineNote');
+  if(!('caches'in window)||_audioCaching[url])return;
+  _audioCaching[url]=true;
+  try{
+    const cache=await caches.open(OFF_MEDIA_CACHE);
+    if(await cache.match(url,{ignoreVary:true})){
+      if(note)note.textContent='السورة دي محفوظة على جهازك وتشتغل من غير نت ✓';
+      return;
+    }
+    if(!navigator.onLine){
+      if(note)note.textContent='السورة دي مش محفوظة أوفلاين، محتاجة نت أول مرة';
+      return;
+    }
+    const head=await fetch(url,{method:'HEAD'}).catch(()=>null);
+    const len=head?parseInt(head.headers.get('content-length')||'0'):0;
+    if(len>30*1048576){
+      if(note)note.textContent='السورة دي كبيرة ('+fmtMB(len)+') فمش هتتخزن تلقائيًا عشان مساحة جهازك';
+      return;
+    }
+    if(note)note.textContent='بيحفظ السورة على جهازك للاستماع أوفلاين...';
+    const res=await fetch(url);
+    if(res.ok){
+      await cache.put(url,res.clone());
+      if(note)note.textContent='اتحفظت السورة على جهازك وتشتغل من غير نت ✓';
+    }
+  }catch(e){
+    if(note)note.textContent='';
+  }finally{
+    delete _audioCaching[url];
+  }
+}
+renderOfflineStatus();
+const _showPageOff=showPage;
+showPage=function(name,btn){_showPageOff(name,btn);if(name==='more')renderOfflineStatus()};
 </script>
 </body>
 </html>
